@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Web page: new start page with one "Choose a PDF" button (or drop the file anywhere), and the
+  result split into tabs: Spec, Compare, Use it, Improve with AI.
+
 ## 0.2.0 - 2026-11-19
 
 Renamed from `pdf2openapi` to **JustTheSpec**.
