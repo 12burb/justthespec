@@ -320,8 +320,11 @@ wireDrop("drop", "file", onMainFile);
 wireDrop("drop2", "file2", onOldFile);
 
 // On the start page a PDF can be dropped anywhere, not only on the box.
-addEventListener("dragover", (e) => e.preventDefault());
+// Only file drags are taken over, so text can still be dragged into the form fields.
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+addEventListener("dragover", (e) => hasFiles(e) && e.preventDefault());
 addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
   e.preventDefault();
   if (document.body.dataset.view === "splash" && !e.target.closest(".drop")) {
     onMainFile(e.dataTransfer.files[0]);
