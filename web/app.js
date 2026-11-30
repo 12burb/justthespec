@@ -21,8 +21,16 @@ const AI_HELP = {
 const $ = (id) => document.getElementById(id);
 const status = (text, err = false) => {
   $("status").textContent = text;
-  $("status").className = err ? "err" : "";
+  $("status").className = err ? "err" : /\.\.\.$/.test(text) ? "busy" : "";
 };
+
+function showTab(id) {
+  for (const tab of document.querySelectorAll(".tabs [data-tab]")) {
+    const on = tab.dataset.tab === id;
+    tab.setAttribute("aria-selected", on);
+    $(tab.dataset.tab).hidden = !on;
+  }
+}
 
 let current = null; // { name, spec, text }
 let busy = false;
@@ -38,7 +46,7 @@ const pyReady = (async () => {
 })();
 
 pyReady.then(
-  () => status("Ready. Drop a PDF."),
+  () => status("Ready. Choose a PDF or try the sample."),
   (e) => status(`Could not load the parser: ${e}`, true),
 );
 
@@ -110,14 +118,18 @@ function showResult(out, name) {
   $("name").textContent = name;
   $("out").value = out.text;
   $("tip").hidden = !out.tip;
-  $("tip").textContent = out.tip ? `${out.tip} Open "refine with your own AI model" below.` : "";
+  $("tip").textContent = out.tip ? `${out.tip} See the "Improve with AI" tab.` : "";
   const ws = out.warnings;
   $("warnings").hidden = !ws.length;
   $("warnings").querySelector("summary").textContent = `${ws.length} warning${ws.length === 1 ? "" : "s"}`;
   $("warnings").querySelector("ul").replaceChildren(
     ...ws.map((w) => Object.assign(document.createElement("li"), { textContent: w })),
   );
-  for (const id of ["result", "use", "diffsec"]) $(id).classList.add("show");
+  if (document.body.dataset.view !== "work") {
+    document.body.dataset.view = "work";
+    showTab("result");
+    scrollTo(0, 0);
+  }
   $("diffout").hidden = true;
   $("sample2wrap").hidden = name !== SAMPLE;
 }
@@ -128,8 +140,15 @@ async function onMainFile(file) {
   try {
     status(`Reading ${file.name}...`);
     const out = await extractPdf(file);
-    showResult(out, file.name);
-    status(out.count ? "Done. Nothing was uploaded." : "No endpoints found in this PDF.");
+    if (out.count) {
+      showResult(out, file.name);
+      status("Done. Nothing was uploaded.");
+    } else {
+      status(
+        `No endpoints found in ${file.name}. If it is a scan (pages are images), use the command-line version, which can read them.`,
+        true,
+      );
+    }
   } catch (e) {
     console.error(e);
     status(`Could not read ${file.name}: ${e.message || e}`, true);
@@ -299,6 +318,27 @@ function wireDrop(dropId, inputId, handler) {
 }
 wireDrop("drop", "file", onMainFile);
 wireDrop("drop2", "file2", onOldFile);
+
+// On the start page a PDF can be dropped anywhere, not only on the box.
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (document.body.dataset.view === "splash" && !e.target.closest(".drop")) {
+    onMainFile(e.dataTransfer.files[0]);
+  }
+});
+
+for (const tab of document.querySelectorAll(".tabs [data-tab]")) {
+  tab.addEventListener("click", () => showTab(tab.dataset.tab));
+}
+$("restart").addEventListener("click", () => {
+  current = null;
+  $("file").value = "";
+  $("file2").value = "";
+  document.body.dataset.view = "splash";
+  scrollTo(0, 0);
+  status("Ready. Choose a PDF or try the sample.");
+});
 
 $("sample").addEventListener("click", async (e) => {
   e.preventDefault();

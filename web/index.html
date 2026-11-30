@@ -30,7 +30,7 @@
   .topbar .crumb { padding: 2px 6px; border-radius: 4px; color: var(--fg); text-decoration: none; }
   .topbar .crumb:hover { background: var(--hover); }
   .topbar .grow { flex: 1; }
-  main { max-width: 760px; margin: 0 auto; padding: 56px 24px 96px; }
+  main { max-width: 860px; margin: 0 auto; padding: 0 24px 120px; }
   .icon { width: 64px; height: 64px; border-radius: 12px; background: var(--block); display: grid; place-items: center; margin-bottom: 14px; font: 700 20px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); letter-spacing: -1px; }
   h1 { font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin: 0 0 6px; }
   h2 { font-size: 24px; line-height: 1.3; font-weight: 600; margin: 0 0 4px; }
@@ -41,21 +41,11 @@
   code { font: 85% ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--hover); color: #eb5757; padding: .15em .4em; border-radius: 4px; }
   .badge { display: inline-block; font-size: 12px; font-weight: 500; line-height: 20px; padding: 0 8px; border-radius: 4px; background: var(--ok-bg); color: var(--ok); vertical-align: middle; margin-left: 6px; letter-spacing: 0; }
   .sub { color: var(--muted); margin: 0 0 20px; }
-  .steps { list-style: none; margin: 0 0 20px; padding: 14px 16px; background: var(--block); border-radius: 6px; display: grid; gap: 10px; }
-  .steps li { position: relative; padding-left: 30px; font-size: 15px; color: var(--muted); }
-  .steps li::before { content: counter(step); counter-increment: step; position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 4px; background: var(--hover); color: var(--fg); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
-  .steps { counter-reset: step; }
-  .steps b { color: var(--fg); font-weight: 600; margin-right: 6px; }
-  .drop { display: block; border: 1px dashed var(--faint); border-radius: 6px; padding: 36px 24px; text-align: center; cursor: pointer; transition: background .12s, border-color .12s; }
+  .drop { display: block; border: 1px dashed var(--faint); border-radius: 10px; padding: 36px 24px; text-align: center; cursor: pointer; transition: background .12s, border-color .12s; }
   .drop.over, .drop:hover { background: var(--hover); border-color: var(--fg); }
   .drop input { display: none; }
   .drop strong { font-weight: 600; }
   .drop small { display: block; color: var(--muted); margin-top: 4px; font-size: 14px; }
-  .sample { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
-  #status { margin: 14px 0 0; padding: 6px 10px; border-radius: 4px; font-size: 14px; color: var(--muted); background: var(--block); min-height: 34px; }
-  #status.err { color: var(--bad); background: var(--bad-bg); }
-  section { display: none; margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--line); }
-  section.show { display: block; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .bar .grow { flex: 1; }
   button, select, input[type=text], input[type=password] {
@@ -93,10 +83,50 @@
   .card pre { font-size: 12px; padding: 10px 12px; }
   .card .bar { margin: 8px 0 0; }
   footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-  @media (max-width: 600px) { h1 { font-size: 32px; } main { padding-top: 32px; } }
+
+  /* two views: the splash (start) and the workspace (after a PDF is read) */
+  body[data-view=splash] #work, body[data-view=work] #splash { display: none; }
+  .hero { text-align: center; padding: 72px 0 8px; }
+  .hero .icon { margin: 0 auto 20px; }
+  .hero h1 { font-size: 52px; line-height: 1.1; letter-spacing: -.025em; margin: 0 auto 14px; max-width: 14em; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .lead { font-size: 19px; color: var(--muted); max-width: 34em; margin: 0 auto 28px; }
+  .hero .drop { max-width: 560px; margin: 0 auto; padding: 40px 24px 32px; background: var(--block); }
+  .hero .drop.over, .hero .drop:hover { background: var(--hover); }
+  .cta { display: inline-grid; place-items: center; height: 44px; padding: 0 22px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 16px; margin-bottom: 10px; }
+  .drop:hover .cta { background: var(--accent-hover); }
+  .linkbtn { height: auto; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-weight: 400; font-size: inherit; text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  .linkbtn:hover { background: none; text-decoration-color: currentColor; }
+  .try { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .chips li { padding: 2px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-weight: 500; }
+  .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 64px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .how li { counter-increment: step; padding: 18px 18px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; color: var(--muted); }
+  .how li::before { content: counter(step); display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 10px; border-radius: 6px; background: var(--block); color: var(--fg); font-size: 13px; font-weight: 600; }
+  .how b { display: block; color: var(--fg); font-weight: 600; font-size: 16px; margin-bottom: 2px; }
+  .faq { margin: 56px auto 0; max-width: 640px; }
+  .faq h2 { font-size: 20px; margin-bottom: 8px; }
+  .faq p { color: var(--muted); font-size: 15px; padding: 2px 0 6px 18px; }
+
+  .workhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 28px 0 14px; }
+  .workhead h2 { flex: 1; min-width: 200px; font-size: 22px; overflow-wrap: anywhere; }
+  .workhead h2 small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .tabs button { flex: none; height: 36px; border: 0; border-radius: 6px 6px 0 0; box-shadow: none; background: none; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tabs button:hover { background: var(--hover); }
+  .tabs button[aria-selected=true] { color: var(--fg); border-bottom-color: var(--fg); }
+  .panel[hidden] { display: none; }
+  .panel > .sub { margin-bottom: 12px; font-size: 15px; }
+
+  #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5; max-width: min(92vw, 640px); padding: 8px 16px; border-radius: 999px; font-size: 14px; text-align: center; color: var(--muted); background: var(--bg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(15, 15, 15, .12); }
+  #status.err { color: var(--bad); background: var(--bad-bg); border-color: transparent; border-radius: 12px; }
+  #status.busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 2px solid var(--faint); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #status.busy::before { animation: none; } }
+  @media (max-width: 600px) { .hero { padding-top: 36px; } .hero h1 { font-size: 34px; } .lead { font-size: 17px; } textarea { height: 320px; } }
 </style>
 </head>
-<body>
+<body data-view="splash">
 <nav class="topbar">
   <a class="crumb" href="./">JustTheSpec</a>
   <span class="grow"></span>
@@ -104,38 +134,108 @@
   <a class="crumb" href="https://github.com/12burb/justthespec#readme">Docs</a>
 </nav>
 <main>
-  <div class="icon" aria-hidden="true">{ }</div>
-  <h1>JustTheSpec <span class="badge">runs in your browser, nothing uploaded</span></h1>
-  <p class="sub">Some vendors only document their API as a PDF. Drop it here and get an OpenAPI spec: import it into Postman, Insomnia or Bruno, generate a client, or hand it to your AI assistant. Drop the next version to see what changed before it breaks production.</p>
-
-  <ul class="steps">
-    <li><b>Drop the PDF</b>Your browser reads it. There is no server behind this page, so nothing is uploaded or kept.</li>
-    <li><b>Get the spec</b>OpenAPI 3.0, with the source page of every endpoint. No account, no key, no AI.</li>
-    <li><b>Use it</b>Download it, import it into your API tool, or compare it with the previous PDF.</li>
-  </ul>
-
-  <label class="drop" id="drop">
-    <input type="file" id="file" accept="application/pdf,.pdf">
-    <strong>Drop a vendor's PDF API documentation here, or click to choose</strong>
-    <small>Rule-based parsing with page citations. Scanned (image-only) PDFs need the command-line version.</small>
-  </label>
-  <p class="sample">No PDF handy? <a href="#" id="sample">Try the sample (a made-up payments API)</a>.</p>
-  <div id="status">Loading the Python runtime (about 12 MB, cached after the first visit)...</div>
-
-  <section id="result">
-    <div class="bar">
-      <span class="grow"><span class="count" id="count"></span> endpoints found in <span id="name"></span></span>
-      <select id="format" aria-label="Output format"><option value="yaml">YAML</option><option value="json">JSON</option></select>
-      <button id="copy">Copy</button>
-      <button id="download" class="primary">Download</button>
+  <div id="splash">
+    <div class="hero">
+      <div class="icon" aria-hidden="true">{ }</div>
+      <h1>The vendor sent a PDF. Get <em>just the spec</em>.</h1>
+      <p class="lead">Turn PDF API documentation into an OpenAPI file you can import into Postman, generate a client from, or give to your AI assistant.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="application/pdf,.pdf">
+        <span class="cta">Choose a PDF</span>
+        <small>or drop it anywhere on this page</small>
+      </label>
+      <p class="try">No PDF handy? <button type="button" class="linkbtn" id="sample">Try it with a sample</button></p>
+      <ul class="chips">
+        <li>Nothing is uploaded</li>
+        <li>No account or key</li>
+        <li>Free and open source</li>
+      </ul>
     </div>
-    <div id="tip" class="note tip" hidden></div>
-    <details id="warnings" hidden><summary></summary><ul class="warn"></ul></details>
 
-    <details class="ai" id="aibox">
-      <summary>Optional: refine with your own AI model</summary>
-      <div class="body">
-      <p class="sub" style="margin:6px 0 8px;font-size:14px">Sends each endpoint's source pages (text only, never the whole PDF) to a model you choose, which fills in summaries and fields the rule-based parser missed. The key is kept in this tab's memory and forgotten when you close it.</p>
+    <ol class="how">
+      <li><b>Choose the PDF</b>Your own browser reads it. This page has no server, so the file never leaves your computer.</li>
+      <li><b>Get the spec</b>Every endpoint, with its fields and the PDF page it came from, in a few seconds.</li>
+      <li><b>Use it</b>Download it, import it into your API tool, or compare it with the vendor's next version.</li>
+    </ol>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <details><summary>Is my PDF really private?</summary><p>Yes. The page is static files with no backend and no cookies. Reading and converting happen inside this browser tab, and everything is gone when you close it.</p></details>
+      <details><summary>Does it use AI?</summary><p>No. The conversion follows fixed rules, so it gives the same result every time and needs no key. If a PDF comes out thin you can optionally refine it with your own OpenAI, Gemini or local Ollama model.</p></details>
+      <details><summary>What if my PDF is a scan?</summary><p>Image-only PDFs need text recognition, which the <a href="https://github.com/12burb/justthespec#readme">command-line version</a> does. This page reads PDFs that contain selectable text.</p></details>
+      <details><summary>The result looks wrong. What now?</summary><p>Each endpoint lists the PDF pages it came from, so you can check it. Please <a href="https://github.com/12burb/justthespec/issues">open an issue</a> with the PDF's link so the parser can be improved.</p></details>
+    </div>
+  </div>
+
+  <div id="work">
+    <div class="workhead">
+      <h2><span id="count" class="count"></span> endpoints found<small id="name"></small></h2>
+      <button id="restart">Convert another PDF</button>
+      <button id="download" class="primary">Download spec</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="result" aria-selected="true">Spec</button>
+      <button role="tab" data-tab="diffsec" aria-selected="false">Compare</button>
+      <button role="tab" data-tab="use" aria-selected="false">Use it</button>
+      <button role="tab" data-tab="aibox" aria-selected="false">Improve with AI</button>
+    </div>
+
+    <div class="panel" id="result" role="tabpanel">
+      <div id="tip" class="note tip" hidden></div>
+      <details id="warnings" hidden><summary></summary><ul class="warn"></ul></details>
+      <div class="bar">
+        <span class="grow"></span>
+        <select id="format" aria-label="Output format"><option value="yaml">YAML</option><option value="json">JSON</option></select>
+        <button id="copy">Copy</button>
+      </div>
+      <textarea id="out" readonly spellcheck="false" aria-label="OpenAPI spec"></textarea>
+    </div>
+
+    <div class="panel" id="diffsec" role="tabpanel" hidden>
+      <p class="sub">Add the previous version of the PDF (or a spec you downloaded here earlier) to see added, removed and changed endpoints, with breaking changes flagged.</p>
+      <label class="drop" id="drop2">
+        <input type="file" id="file2" accept="application/pdf,.pdf,.yaml,.yml,.json">
+        <strong>Choose the older PDF or spec</strong>
+        <small>or drop it here</small>
+      </label>
+      <p class="try" id="sample2wrap" hidden>Or <button type="button" class="linkbtn" id="sample2">compare the sample with its older version</button>.</p>
+      <pre id="diffout" hidden style="margin-top:14px"></pre>
+    </div>
+
+    <div class="panel" id="use" role="tabpanel" hidden>
+      <div class="cards" style="margin-top:0">
+        <div class="card">
+          <h3>Postman, Insomnia, Bruno</h3>
+          <p>Download the spec, then: Postman <em>Import</em> → drop the file. Insomnia <em>Create</em> → <em>Import</em>. Bruno <em>Import collection</em> → <em>OpenAPI V3</em>. Every endpoint becomes a ready-to-send request.</p>
+          <div class="bar"><button id="download2">Download spec</button></div>
+        </div>
+        <div class="card">
+          <h3>Claude, Cursor or any MCP client</h3>
+          <p>Let your assistant convert, diff and validate PDFs itself, using its own model for the hard parts. Add this to your client's MCP config:</p>
+          <pre id="mcpcfg">{
+  "mcpServers": {
+    "justthespec": { "command": "uvx", "args": ["--from", "git+https://github.com/12burb/justthespec", "justthespec", "mcp"] }
+  }
+}</pre>
+          <div class="bar"><button data-copy="mcpcfg">Copy config</button></div>
+        </div>
+        <div class="card">
+          <h3>Command line and CI</h3>
+          <p>Same parser, plus OCR for screenshots, a daily check of the vendor's PDF URL that fails when it changes, and a live check against the vendor's sandbox.</p>
+          <pre id="clicmd">pip install git+https://github.com/12burb/justthespec
+justthespec extract vendor-api.pdf -o vendor-api.yaml
+justthespec diff vendor-api.yaml https://vendor.example.com/api-docs.pdf --fail-on-change</pre>
+          <div class="bar"><button data-copy="clicmd">Copy commands</button></div>
+        </div>
+        <div class="card">
+          <h3>Code generators</h3>
+          <p>Feed the spec to <a href="https://openapi-generator.tech/" rel="noopener">OpenAPI Generator</a>, <a href="https://github.com/openapi-ts/openapi-typescript" rel="noopener">openapi-typescript</a> or similar to get a typed client. Check <code>x-source-pages</code> against the PDF for anything that looks off.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel ai" id="aibox" role="tabpanel" hidden>
+      <p class="sub">Optional. Sends each endpoint's source pages (text only, never the whole PDF) to a model you choose, which fills in summaries and fields the rules missed. The key is kept in this tab's memory and forgotten when you close it.</p>
       <div class="bar">
         <select id="provider" aria-label="AI provider">
           <option value="openai">OpenAI (your API key)</option>
@@ -147,55 +247,10 @@
         <button id="refine" class="primary">Refine</button>
       </div>
       <small id="aihelp"></small>
-      </div>
-    </details>
-
-    <textarea id="out" readonly spellcheck="false"></textarea>
-  </section>
-
-  <section id="use">
-    <h2>Use the result</h2>
-    <div class="cards">
-      <div class="card">
-        <h3>Postman, Insomnia, Bruno</h3>
-        <p>Download the spec, then: Postman <em>Import</em> → drop the file. Insomnia <em>Create</em> → <em>Import</em>. Bruno <em>Import collection</em> → <em>OpenAPI V3</em>. Every endpoint becomes a ready-to-send request.</p>
-        <div class="bar"><button id="download2">Download spec</button></div>
-      </div>
-      <div class="card">
-        <h3>Claude, Cursor or any MCP client</h3>
-        <p>Let your assistant convert, diff and validate PDFs itself, using its own model for the hard parts. Add this to your client's MCP config:</p>
-        <pre id="mcpcfg">{
-  "mcpServers": {
-    "justthespec": { "command": "uvx", "args": ["--from", "git+https://github.com/12burb/justthespec", "justthespec", "mcp"] }
-  }
-}</pre>
-        <div class="bar"><button data-copy="mcpcfg">Copy config</button></div>
-      </div>
-      <div class="card">
-        <h3>Command line and CI</h3>
-        <p>Same parser, plus OCR for screenshots, a daily check of the vendor's PDF URL that fails when it changes, and a live check against the vendor's sandbox.</p>
-        <pre id="clicmd">pip install git+https://github.com/12burb/justthespec
-justthespec extract vendor-api.pdf -o vendor-api.yaml
-justthespec diff vendor-api.yaml https://vendor.example.com/api-docs.pdf --fail-on-change</pre>
-        <div class="bar"><button data-copy="clicmd">Copy commands</button></div>
-      </div>
-      <div class="card">
-        <h3>Code generators</h3>
-        <p>Feed the spec to <a href="https://openapi-generator.tech/" rel="noopener">OpenAPI Generator</a>, <a href="https://github.com/openapi-ts/openapi-typescript" rel="noopener">openapi-typescript</a> or similar to get a typed client. Check <code>x-source-pages</code> against the PDF for anything that looks off.</p>
-      </div>
     </div>
-  </section>
+  </div>
 
-  <section id="diffsec">
-    <h2>Did the vendor change something?</h2>
-    <p class="sub" style="margin-bottom:10px">Drop the previous version of the PDF (or a spec you downloaded here earlier) to see added, removed and changed endpoints, with breaking changes flagged.</p>
-    <label class="drop" id="drop2">
-      <input type="file" id="file2" accept="application/pdf,.pdf,.yaml,.yml,.json">
-      <strong>Drop the older PDF or spec to compare</strong>
-    </label>
-    <p class="sample" id="sample2wrap" hidden>Or <a href="#" id="sample2">compare the sample with its older version</a>.</p>
-    <pre id="diffout" hidden style="margin-top:10px"></pre>
-  </section>
+  <div id="status" class="busy" role="status">Getting ready (the first visit downloads about 12 MB)...</div>
 
   <footer>
     Open source (MIT): <a href="https://github.com/12burb/justthespec">github.com/12burb/justthespec</a>.
