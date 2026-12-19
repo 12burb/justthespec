@@ -1,6 +1,7 @@
 # JustTheSpec
 
-Formerly `pdf2openapi`.
+Formerly `pdf2openapi`. Version 0.2.0 renamed the package, command, MCP server and environment
+variables; see the [changelog](CHANGELOG.md) if you are upgrading from 0.1.0.
 
 Turn a vendor's PDF API docs into an OpenAPI spec, and get told when the PDF changes.
 
@@ -26,6 +27,8 @@ OCR; for scanned PDFs, URL watching and sandbox probing, install the CLI.
 
 ## Install
 
+Requires Python 3.10 or newer. Releases are published on GitHub (not PyPI):
+
 ```bash
 pip install git+https://github.com/12burb/justthespec@v0.2.0   # or omit @v0.2.0 for the latest
 # optional, to read screenshots and scanned pages:
@@ -33,6 +36,8 @@ sudo apt install tesseract-ocr   # macOS: brew install tesseract
 ```
 
 Or run it without installing: `uvx --from git+https://github.com/12burb/justthespec justthespec extract vendor-api.pdf`.
+Each [GitHub release](https://github.com/12burb/justthespec/releases) also has the wheel attached
+if you prefer to download it.
 
 ## Use
 
@@ -80,7 +85,7 @@ for that endpoint are sent, and only when you pass `--ai`.
 | Provider | Setup | Notes |
 | --- | --- | --- |
 | OpenAI | `export OPENAI_API_KEY=...` | Any OpenAI-compatible API works via `OPENAI_BASE_URL` |
-| Gemini | `export GEMINI_API_KEY=...` | |
+| Gemini | `export GEMINI_API_KEY=...` | `GOOGLE_API_KEY` also works |
 | Ollama | `--provider ollama` | Free and local, no key |
 | Your MCP client | nothing | See below |
 
@@ -131,7 +136,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - run: pip install git+https://github.com/12burb/justthespec
       - run: justthespec diff specs/vendor.yaml https://vendor.example.com/api-docs.pdf --fail-on-change
 ```
@@ -156,9 +164,22 @@ URLs must resolve to public addresses (each redirect is checked; at most 5 redir
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest && ruff check .
+pytest && ruff check . && ruff format --check .
 ```
+
+The OCR test is skipped unless `tesseract` is installed.
+
+To preview the browser page locally, build the wheel it loads and serve `web/`:
+
+```bash
+pip install build && python -m build --wheel
+cp dist/*.whl web/ && echo "{\"wheel\": \"$(basename dist/*.whl)\"}" > web/wheel.json
+python -m http.server -d web 8000   # then open http://localhost:8000
+```
+
+Pushes to `main` that touch `web/` or `src/` redeploy the page through
+`.github/workflows/pages.yml`. Releases are described in [RELEASING.md](RELEASING.md).
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
