@@ -140,6 +140,11 @@ def normalize_path(raw: str) -> str:
     path = re.sub(
         r"\{([^}]*)\}", lambda m: "{" + (re.sub(r"\W+", "_", m.group(1)) or "id") + "}", path
     )
+    # A brace outside a {name} pair (a path cut off mid-variable) makes the spec invalid.
+    path = "".join(
+        part if part.startswith("{") else part.replace("{", "").replace("}", "")
+        for part in re.split(r"(\{\w+\})", path)
+    )
     if len(path) > 1:
         path = path.rstrip("/")
     return path or "/"

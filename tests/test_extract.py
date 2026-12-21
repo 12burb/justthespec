@@ -18,6 +18,9 @@ from justthespec.validate import validate_spec
         ("/v2/orders/<int:id>.", "/v2/orders/{id}"),
         ("/v2/orders/{{id}}/items/", "/v2/orders/{id}/items"),
         ("/search?q=x", "/search"),
+        ("/v1/{id", "/v1/id"),
+        ("/v1/{a{b}}/x}", "/v1/{a_b}/x"),
+        ("/yg{YV", "/ygYV"),
     ],
 )
 def test_normalize_path(raw, expected):
