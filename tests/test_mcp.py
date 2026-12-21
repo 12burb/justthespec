@@ -97,3 +97,16 @@ def test_extract_refuses_non_spec_output_path(tmp_path, vendor_pdf):
     result = asyncio.run(run())
     assert result.isError and "must end in .yaml" in result.content[0].text
     assert not (tmp_path / ".bashrc").exists()
+
+
+def test_parse_pages_rejects_bad_ranges():
+    import pytest
+
+    from justthespec.mcp_server import _parse_pages
+
+    assert _parse_pages("") is None
+    assert _parse_pages("3, 5-7") == [3, 5, 6, 7]
+    # A reversed range used to give [], which page_text reads as "every page".
+    for bad in ("7-5", "0", "1-1000000000", "abc"):
+        with pytest.raises(ValueError):
+            _parse_pages(bad)
