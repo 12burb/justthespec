@@ -199,7 +199,7 @@ def fetch_url(url: str, transport: httpx.BaseTransport | None = None) -> bytes:
 def _parse_spec_text(text: str, source: str, is_json: bool) -> dict[str, Any]:
     try:
         data = json.loads(text) if is_json else yaml.safe_load(text)
-    except (ValueError, yaml.YAMLError) as exc:
+    except (ValueError, RecursionError, yaml.YAMLError) as exc:
         kind = "JSON" if is_json else "YAML"
         raise ValueError(f"{source} is not valid {kind}: {exc}") from exc
     if not isinstance(data, dict) or "paths" not in data:

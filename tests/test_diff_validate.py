@@ -427,3 +427,10 @@ def test_cli_validate_rejects_bad_base_url(tmp_path, capsys):
     for url in ("notaurl", "ftp://host", "http://[::1", "http://host:99999"):
         assert main(["validate", str(spec), "--base-url", url]) == 2
         assert "error:" in capsys.readouterr().err
+
+
+def test_deeply_nested_spec_file_is_reported(tmp_path, capsys):
+    deep = tmp_path / "deep.yaml"
+    deep.write_text("paths: " + "[" * 5000 + "]" * 5000)
+    assert main(["validate", str(deep)]) == 2
+    assert "not valid YAML" in capsys.readouterr().err

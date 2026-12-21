@@ -529,3 +529,18 @@ def test_password_protected_pdf_is_reported(tmp_path):
     # Only an owner password (no password to open): read as usual.
     doc.save(tmp_path / "owner.pdf", encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="o")
     assert "/v1/orders" in extract(tmp_path / "owner.pdf", ocr=False).spec["paths"]
+
+
+def test_deeply_nested_json_example_is_ignored():
+    from justthespec.browser import document_from_words
+    from justthespec.extract import extract_document
+
+    words = [
+        [10, 10, 40, 20, "POST"],
+        [50, 10, 150, 20, "/v1/orders"],
+        [10, 30, 60, 40, "Request"],
+        [10, 50, 400, 60, "[" * 3000 + "]" * 3000],
+        [10, 70, 400, 80, '{"a": ' * 100 + "1" + "}" * 100],
+    ]
+    spec = extract_document(document_from_words("deep.pdf", "", [words])).spec
+    assert "/v1/orders" in spec["paths"]

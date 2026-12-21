@@ -206,6 +206,7 @@ URL_LABEL_LINE_RE = re.compile(
 GUESSED_MARK = "   [method not stated]"
 MAX_SECTION_PAGES = 10
 RPC_KEYS = ("api", "service", "action", "method", "op", "operation", "cmd", "command", "function")
+MAX_JSON_DEPTH = 64
 QUERY_PAIR_RE = re.compile(r"[?&]([A-Za-z_][\w\-.]*)=([^&#\s]*)")
 QUERY_CONT_RE = re.compile(r"^[A-Za-z_][\w\-.]*=[^\s]*$")
 REQUEST_LABEL_RE = re.compile(r"(?i)^\s*request\s*:?\s*$")
@@ -760,15 +761,27 @@ def _json_blocks(lines: list[str]) -> list[tuple[int, Any]]:
         text = text[: max(text.rfind("}"), text.rfind("]")) + 1]
         try:
             value = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             i += 1
             continue
-        if isinstance(value, (dict, list)) and value:
+        if isinstance(value, (dict, list)) and value and not _too_deep(value):
             found.append((i, value))
             i = end_line + 1
         else:
             i += 1
     return found
+
+
+def _too_deep(value: Any, limit: int = MAX_JSON_DEPTH) -> bool:
+    """Nesting past any real example; schema inference and YAML output recurse per level."""
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > limit:
+            return True
+        children = node.values() if isinstance(node, dict) else node
+        stack.extend((c, depth + 1) for c in children if isinstance(c, (dict, list)))
+    return False
 
 
 def _merge_schema(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
