@@ -4,6 +4,15 @@
 
 - Web page: new start page with one "Choose a PDF" button (or drop the file anywhere), and the
   result split into tabs: Spec, Compare, Use it, Improve with AI.
+- `validate` and `diff` accept YAML specs with unquoted status codes (`200:`), and report
+  malformed specs as errors instead of crashing.
+- `validate --base-url` rejects a URL that is not http(s) up front.
+- URL fetching also refuses IPv6 addresses that embed a private IPv4 address (NAT64,
+  IPv4-compatible).
+- Extracted paths never contain unbalanced braces; deeply nested JSON examples are skipped.
+- Password-protected PDFs get a clear error.
+- AI replies with wrongly typed fields no longer make the spec invalid.
+- MCP `read_pdf_pages` rejects reversed or huge page ranges.
 
 ## 0.2.0 - 2026-11-19
 
