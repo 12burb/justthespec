@@ -120,8 +120,10 @@ def flatten(schema: dict[str, Any] | None, prefix: str = "") -> dict[str, dict[s
         return out
     if schema.get("type") == "array" and isinstance(schema.get("items"), dict):
         return flatten(schema["items"], prefix + "[]" if prefix else "[]")
-    required = set(schema.get("required") or [])
-    for name, prop in (schema.get("properties") or {}).items():
+    required = schema.get("required")
+    required = {r for r in required if isinstance(r, str)} if isinstance(required, list) else set()
+    props = schema.get("properties")
+    for name, prop in (props if isinstance(props, dict) else {}).items():
         if not isinstance(prop, dict):
             continue
         key = f"{prefix}.{name}" if prefix else name
@@ -131,6 +133,8 @@ def flatten(schema: dict[str, Any] | None, prefix: str = "") -> dict[str, dict[s
 
 
 def describe_type(schema: dict[str, Any]) -> str:
+    if not isinstance(schema, dict):
+        return "any"
     kind = schema.get("type", "any")
     if kind == "array":
         items = schema.get("items") or {}

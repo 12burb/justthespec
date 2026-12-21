@@ -217,10 +217,16 @@ def _decode(content: bytes, source: str) -> str:
         raise ValueError(f"{source} is neither a PDF nor a text (YAML/JSON) file") from exc
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    """The value if it is a mapping, else {}: specs from files can have any shape."""
+    return value if isinstance(value, dict) else {}
+
+
 def _operations(spec: dict[str, Any]) -> dict[str, tuple[str, dict[str, Any]]]:
     ops = {}
-    for path, item in (spec.get("paths") or {}).items():
-        for method, op in (item or {}).items():
+    for path, item in _dict(spec.get("paths")).items():
+        path = str(path)
+        for method, op in _dict(item).items():
             if method in HTTP_METHODS and isinstance(op, dict):
                 shape = re.sub(r"\{[^}]+\}", "{}", path)
                 ops[f"{method.upper()} {shape}"] = (f"{method.upper()} {path}", op)
@@ -239,8 +245,7 @@ def _params(op: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _json_schema(container: dict[str, Any] | None) -> dict[str, Any]:
-    content = (container or {}).get("content") or {}
-    for media in content.values():
+    for media in _dict(_dict(container).get("content")).values():
         if isinstance(media, dict) and isinstance(media.get("schema"), dict):
             return media["schema"]
     return {}
@@ -260,10 +265,10 @@ def _body_fields(op: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _success_response(op: dict[str, Any]) -> dict[str, Any]:
-    responses = op.get("responses") or {}
-    for code in sorted(responses):
+    responses = _dict(op.get("responses"))
+    for code in sorted(responses, key=str):
         if str(code).startswith("2"):
-            return responses[code]
+            return _dict(responses[code])
     return {}
 
 
@@ -287,8 +292,8 @@ def _compare_inputs(endpoint: str, old: dict, new: dict, changes: list[Change]) 
 
 
 def _compare_outputs(endpoint: str, old_op: dict, new_op: dict, changes: list[Change]) -> None:
-    old_codes = set(map(str, old_op.get("responses") or {}))
-    new_codes = set(map(str, new_op.get("responses") or {}))
+    old_codes = set(map(str, _dict(old_op.get("responses"))))
+    new_codes = set(map(str, _dict(new_op.get("responses"))))
     for code in sorted(old_codes - new_codes):
         changes.append(Change(endpoint, f"response {code} removed", code.startswith("2")))
     for code in sorted(new_codes - old_codes):
@@ -316,19 +321,21 @@ def _compare_outputs(endpoint: str, old_op: dict, new_op: dict, changes: list[Ch
 def _security_names(requirements: Any) -> list[str]:
     """Canonical security requirements: alternatives (OR) of schemes with scopes (AND)."""
     out = []
-    for req in requirements or []:
+    for req in requirements if isinstance(requirements, list) else []:
         if isinstance(req, dict):
             parts = [
-                f"{name}[{','.join(sorted(scopes))}]" if scopes else name
-                for name, scopes in sorted(req.items())
+                f"{name}[{','.join(sorted(map(str, scopes)))}]"
+                if isinstance(scopes, list) and scopes
+                else str(name)
+                for name, scopes in sorted(req.items(), key=lambda kv: str(kv[0]))
             ]
             out.append(" + ".join(parts))
     return sorted(out)
 
 
 def _compare_security(old: dict[str, Any], new: dict[str, Any], changes: list[Change]) -> None:
-    old_schemes = (old.get("components") or {}).get("securitySchemes") or {}
-    new_schemes = (new.get("components") or {}).get("securitySchemes") or {}
+    old_schemes = _dict(_dict(old.get("components")).get("securitySchemes"))
+    new_schemes = _dict(_dict(new.get("components")).get("securitySchemes"))
     if set(old_schemes) != set(new_schemes):
         changes.append(
             Change(
@@ -369,8 +376,8 @@ def diff_specs(old: dict[str, Any], new: dict[str, Any]) -> DiffReport:
                 report.changes.append(Change(label, f"required auth {o} -> {n}", True))
 
     _compare_security(old, new, report.changes)
-    old_servers = [s.get("url") for s in old.get("servers") or []]
-    new_servers = [s.get("url") for s in new.get("servers") or []]
+    old_servers = [_dict(s).get("url") for s in old.get("servers") or []]
+    new_servers = [_dict(s).get("url") for s in new.get("servers") or []]
     if old_servers != new_servers:
         report.changes.append(
             Change("(global)", f"servers {old_servers} -> {new_servers}", bool(old_servers))

@@ -306,3 +306,39 @@ def test_probe_calls_rpc_paths_whose_query_is_in_the_path():
     results = probe(spec, "https://nas.test/webapi", transport=httpx.MockTransport(handler))
     assert seen == ["https://nas.test/webapi/entry.cgi?api=SYNO.Info&method=query"]
     assert results[0].verdict == "ok"
+
+
+MALFORMED_SPECS = {
+    "null path item": {"/a": None},
+    "list path item": {"/a": [1, 2]},
+    "string parameter": {"/a": {"get": {"parameters": ["x"], "responses": {}}}},
+    "string response": {"/a": {"get": {"responses": {"200": "x"}}}},
+    "list properties": {
+        "/a": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {"type": "object", "properties": [1], "required": "x"}
+                        }
+                    }
+                },
+                "responses": {"200": {"description": "x"}},
+            }
+        }
+    },
+}
+
+
+@pytest.mark.parametrize("paths", MALFORMED_SPECS.values(), ids=MALFORMED_SPECS)
+def test_malformed_specs_are_reported_not_crashed_on(paths):
+    from justthespec.validate import validate_spec
+
+    spec = {"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, "paths": paths}
+    spec["servers"] = ["not an object"]
+    errors, _ = validate_spec(spec)
+    assert errors
+    empty = {"openapi": "3.0.3", "paths": {}}
+    diff_specs(spec, spec)
+    diff_specs(empty, spec)
+    probe(spec, "https://api.test", transport=httpx.MockTransport(lambda r: httpx.Response(200)))
