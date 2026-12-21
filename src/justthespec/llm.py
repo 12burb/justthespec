@@ -261,7 +261,10 @@ def _clean_operation(reply: dict[str, Any], method: str = "post") -> dict[str, A
             and p.get("in") in ("path", "query", "header", "cookie")
         ]
         for p in good:
-            p.setdefault("schema", {"type": "string"})
+            if not isinstance(p.get("schema"), dict):
+                p["schema"] = {"type": "string"}
+            if not isinstance(p.get("required"), bool):
+                p.pop("required", None)
             if p["in"] == "path":
                 p["required"] = True
         out["parameters"] = good
@@ -276,7 +279,10 @@ def _clean_operation(reply: dict[str, Any], method: str = "post") -> dict[str, A
         cleaned = {}
         for code, resp in responses.items():
             if isinstance(resp, dict) and STATUS_CODE_RE.fullmatch(str(code)):
-                resp.setdefault("description", "Response")
+                if not isinstance(resp.get("description"), str):
+                    resp["description"] = "Response"
+                if not isinstance(resp.get("content", {}), dict):
+                    del resp["content"]
                 cleaned[str(code)] = resp
         if cleaned:
             out["responses"] = cleaned
