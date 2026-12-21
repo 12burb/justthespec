@@ -362,3 +362,57 @@ def test_yaml_spec_with_unquoted_status_codes(tmp_path, capsys):
     assert main(["diff", str(spec), str(spec)]) == 0
     mixed = {"paths": {"/a": {"get": {"responses": {200: {}, "default": {}}}}}}
     assert diff_specs(mixed, mixed).empty
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "10.1.2.3",
+        "169.254.169.254",
+        "::1",
+        "::ffff:10.0.0.1",
+        "64:ff9b::a00:1",
+        "::127.0.0.1",
+        "2002:a00:1::",
+        "fd00::1",
+    ],
+)
+def test_private_addresses_are_refused(monkeypatch, address):
+    import socket
+
+    from justthespec.diff import _check_public_url
+
+    monkeypatch.delenv("JUSTTHESPEC_ALLOW_PRIVATE_URLS", raising=False)
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(family, 1, 6, "", (address, 80))])
+    with pytest.raises(ValueError, match="non-public"):
+        _check_public_url("http://docs.vendor.test/a.pdf")
+
+
+def test_fetch_refuses_redirect_to_private_address(monkeypatch):
+    import socket
+
+    from justthespec.diff import fetch_url
+
+    monkeypatch.delenv("JUSTTHESPEC_ALLOW_PRIVATE_URLS", raising=False)
+    addresses = {"docs.vendor.test": "93.184.216.34", "metadata.internal": "169.254.169.254"}
+    monkeypatch.setattr(
+        socket, "getaddrinfo", lambda host, *a, **k: [(2, 1, 6, "", (addresses[host], 80))]
+    )
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://metadata.internal/latest"})
+
+    # Inject the mock below fetch_url so its address checks and pinning stay on.
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **kw: real_client(**{**kw, "transport": httpx.MockTransport(handler)}),
+    )
+    with pytest.raises(ValueError, match="non-public address 169.254.169.254"):
+        fetch_url("http://docs.vendor.test/a.pdf")
+    assert seen == ["http://93.184.216.34/a.pdf"]

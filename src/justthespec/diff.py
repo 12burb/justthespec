@@ -25,6 +25,8 @@ HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 MAX_REDIRECTS = 5
 ALLOW_PRIVATE_ENV = "JUSTTHESPEC_ALLOW_PRIVATE_URLS"
+# IPv6 ranges that carry an IPv4 address in their last 32 bits: NAT64 and IPv4-compatible.
+_V4_IN_V6 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("::/96"))
 
 
 @dataclass
@@ -96,7 +98,7 @@ def _check_public_url(url: str) -> str | None:
         raise ValueError(f"cannot resolve {parsed.hostname}: {exc}") from exc
     ips = [ipaddress.ip_address(info[4][0].split("%")[0]) for info in infos]
     for ip in ips:
-        if not ip.is_global:
+        if not _is_public(ip):
             raise ValueError(
                 f"refusing to fetch {url}: {parsed.hostname} resolves to non-public address {ip} "
                 f"(set {ALLOW_PRIVATE_ENV}=1 to allow)"
@@ -104,6 +106,22 @@ def _check_public_url(url: str) -> str | None:
     if not ips:
         raise ValueError(f"cannot resolve {parsed.hostname}")
     return str(ips[0])
+
+
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Globally routable, including any IPv4 address embedded in an IPv6 one.
+
+    Which embedding ranges count as non-global differs between Python versions, so each is
+    checked here (e.g. 64:ff9b::a00:1 reaches 10.0.0.1 through a NAT64 gateway).
+    """
+    if not ip.is_global:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        embedded = [ip.ipv4_mapped, ip.sixtofour, *(ip.teredo or ())]
+        if any(ip in net for net in _V4_IN_V6):
+            embedded.append(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+        return all(v4.is_global for v4 in embedded if v4 is not None)
+    return True
 
 
 def _origin(url: str) -> tuple[str, str, int]:
