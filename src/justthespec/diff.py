@@ -186,7 +186,26 @@ def _parse_spec_text(text: str, source: str, is_json: bool) -> dict[str, Any]:
         raise ValueError(f"{source} is not valid {kind}: {exc}") from exc
     if not isinstance(data, dict) or "paths" not in data:
         raise ValueError(f"{source} is not an OpenAPI document")
-    return data
+    return _string_keys(data)
+
+
+def _string_keys(value: Any) -> Any:
+    """Make mapping keys strings, as JSON would.
+
+    YAML reads unquoted status codes (`200:`) as integers, which the validator and the diff
+    cannot handle next to string keys such as `default`.
+    """
+    if isinstance(value, dict):
+        return {
+            k if isinstance(k, str) else _key_text(k): _string_keys(v) for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_string_keys(v) for v in value]
+    return value
+
+
+def _key_text(key: Any) -> str:
+    return json.dumps(key) if key is None or isinstance(key, bool) else str(key)
 
 
 def load_spec(

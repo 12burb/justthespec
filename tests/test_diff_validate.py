@@ -342,3 +342,23 @@ def test_malformed_specs_are_reported_not_crashed_on(paths):
     diff_specs(spec, spec)
     diff_specs(empty, spec)
     probe(spec, "https://api.test", transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+
+
+def test_yaml_spec_with_unquoted_status_codes(tmp_path, capsys):
+    spec = tmp_path / "api.yaml"
+    spec.write_text(
+        "openapi: 3.0.3\n"
+        "info: {title: t, version: '1'}\n"
+        "paths:\n"
+        "  /a:\n"
+        "    get:\n"
+        "      responses:\n"
+        "        200: {description: ok}\n"
+        "        default: {description: error}\n"
+    )
+    assert set(load_spec(str(spec))["paths"]["/a"]["get"]["responses"]) == {"200", "default"}
+    assert main(["validate", str(spec)]) == 0
+    assert "Spec is valid OpenAPI." in capsys.readouterr().out
+    assert main(["diff", str(spec), str(spec)]) == 0
+    mixed = {"paths": {"/a": {"get": {"responses": {200: {}, "default": {}}}}}}
+    assert diff_specs(mixed, mixed).empty
