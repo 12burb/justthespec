@@ -212,3 +212,24 @@ def test_clean_operation_drops_invalid_status_codes():
         {"responses": {"200 OK": {"description": "x"}, "201": {}, "4XX": {}, "default": {}}}
     )
     assert set(cleaned["responses"]) == {"201", "4XX", "default"}
+
+
+def test_clean_operation_repairs_wrongly_typed_fields():
+    from justthespec.validate import validate_spec
+
+    cleaned = llm._clean_operation(
+        {
+            "parameters": [
+                {"name": "limit", "in": "query", "schema": "integer", "required": "yes"},
+                {"name": "id", "in": "path", "schema": None},
+            ],
+            "responses": {"200": {"description": None, "content": "application/json"}},
+        },
+        "get",
+    )
+    spec = {
+        "openapi": "3.0.3",
+        "info": {"title": "t", "version": "1"},
+        "paths": {"/things/{id}": {"get": cleaned}},
+    }
+    assert validate_spec(spec)[0] == []

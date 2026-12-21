@@ -18,6 +18,9 @@ from justthespec.validate import validate_spec
         ("/v2/orders/<int:id>.", "/v2/orders/{id}"),
         ("/v2/orders/{{id}}/items/", "/v2/orders/{id}/items"),
         ("/search?q=x", "/search"),
+        ("/v1/{id", "/v1/id"),
+        ("/v1/{a{b}}/x}", "/v1/{a_b}/x"),
+        ("/yg{YV", "/ygYV"),
     ],
 )
 def test_normalize_path(raw, expected):
@@ -514,3 +517,30 @@ def test_multipart_lines_are_not_a_description(tmp_path):
     op = spec["paths"]["/upload"]["post"]
     assert "description" not in op
     assert op["requestBody"]["content"]["multipart/form-data"]["schema"]["properties"]["file"]
+
+
+def test_password_protected_pdf_is_reported(tmp_path):
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "GET /v1/orders")
+    path = tmp_path / "locked.pdf"
+    doc.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="u", owner_pw="o")
+    with pytest.raises(ValueError, match="password-protected"):
+        pdf.load(path, ocr=False)
+    # Only an owner password (no password to open): read as usual.
+    doc.save(tmp_path / "owner.pdf", encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="o")
+    assert "/v1/orders" in extract(tmp_path / "owner.pdf", ocr=False).spec["paths"]
+
+
+def test_deeply_nested_json_example_is_ignored():
+    from justthespec.browser import document_from_words
+    from justthespec.extract import extract_document
+
+    words = [
+        [10, 10, 40, 20, "POST"],
+        [50, 10, 150, 20, "/v1/orders"],
+        [10, 30, 60, 40, "Request"],
+        [10, 50, 400, 60, "[" * 3000 + "]" * 3000],
+        [10, 70, 400, 80, '{"a": ' * 100 + "1" + "}" * 100],
+    ]
+    spec = extract_document(document_from_words("deep.pdf", "", [words])).spec
+    assert "/v1/orders" in spec["paths"]

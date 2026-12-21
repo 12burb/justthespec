@@ -19,6 +19,7 @@ from .output import dump
 from .validate import validate_spec
 
 MAX_READ_CHARS = 60000
+MAX_PAGE_SPAN = 10000
 SPEC_SUFFIXES = (".yaml", ".yml", ".json")
 
 server = FastMCP(
@@ -35,8 +36,14 @@ def _parse_pages(pages: str) -> list[int] | None:
         return None
     out: list[int] = []
     for part in pages.split(","):
-        start, _, end = part.strip().partition("-")
-        out.extend(range(int(start), int(end or start) + 1))
+        first, _, last = part.strip().partition("-")
+        try:
+            start, end = int(first), int(last or first)
+        except ValueError:
+            raise ValueError(f"pages must look like '3,5-7', got {pages!r}") from None
+        if start < 1 or end < start or end - start > MAX_PAGE_SPAN:
+            raise ValueError(f"invalid page range {part.strip()!r}")
+        out.extend(range(start, end + 1))
     return out
 
 

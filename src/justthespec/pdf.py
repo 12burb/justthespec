@@ -176,6 +176,8 @@ def load(path: str | Path, ocr: bool = True) -> Document:
     except (pymupdf.FileDataError, RuntimeError) as exc:
         raise ValueError(f"cannot read {path} as a PDF: {exc}") from exc
     with opened as doc:
+        if doc.needs_pass and not doc.authenticate(""):
+            raise ValueError(f"{path} is password-protected; save a copy without the password")
         title = (doc.metadata or {}).get("title") or ""
         result = Document(path=path, title=title.strip())
         for index, page in enumerate(doc):

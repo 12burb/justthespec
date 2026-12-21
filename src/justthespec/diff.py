@@ -25,6 +25,8 @@ HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 MAX_REDIRECTS = 5
 ALLOW_PRIVATE_ENV = "JUSTTHESPEC_ALLOW_PRIVATE_URLS"
+# IPv6 ranges that carry an IPv4 address in their last 32 bits: NAT64 and IPv4-compatible.
+_V4_IN_V6 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("::/96"))
 
 
 @dataclass
@@ -96,7 +98,7 @@ def _check_public_url(url: str) -> str | None:
         raise ValueError(f"cannot resolve {parsed.hostname}: {exc}") from exc
     ips = [ipaddress.ip_address(info[4][0].split("%")[0]) for info in infos]
     for ip in ips:
-        if not ip.is_global:
+        if not _is_public(ip):
             raise ValueError(
                 f"refusing to fetch {url}: {parsed.hostname} resolves to non-public address {ip} "
                 f"(set {ALLOW_PRIVATE_ENV}=1 to allow)"
@@ -104,6 +106,22 @@ def _check_public_url(url: str) -> str | None:
     if not ips:
         raise ValueError(f"cannot resolve {parsed.hostname}")
     return str(ips[0])
+
+
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Globally routable, including any IPv4 address embedded in an IPv6 one.
+
+    Which embedding ranges count as non-global differs between Python versions, so each is
+    checked here (e.g. 64:ff9b::a00:1 reaches 10.0.0.1 through a NAT64 gateway).
+    """
+    if not ip.is_global:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        embedded = [ip.ipv4_mapped, ip.sixtofour, *(ip.teredo or ())]
+        if any(ip in net for net in _V4_IN_V6):
+            embedded.append(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+        return all(v4.is_global for v4 in embedded if v4 is not None)
+    return True
 
 
 def _origin(url: str) -> tuple[str, str, int]:
@@ -181,12 +199,31 @@ def fetch_url(url: str, transport: httpx.BaseTransport | None = None) -> bytes:
 def _parse_spec_text(text: str, source: str, is_json: bool) -> dict[str, Any]:
     try:
         data = json.loads(text) if is_json else yaml.safe_load(text)
-    except (ValueError, yaml.YAMLError) as exc:
+    except (ValueError, RecursionError, yaml.YAMLError) as exc:
         kind = "JSON" if is_json else "YAML"
         raise ValueError(f"{source} is not valid {kind}: {exc}") from exc
     if not isinstance(data, dict) or "paths" not in data:
         raise ValueError(f"{source} is not an OpenAPI document")
-    return data
+    return _string_keys(data)
+
+
+def _string_keys(value: Any) -> Any:
+    """Make mapping keys strings, as JSON would.
+
+    YAML reads unquoted status codes (`200:`) as integers, which the validator and the diff
+    cannot handle next to string keys such as `default`.
+    """
+    if isinstance(value, dict):
+        return {
+            k if isinstance(k, str) else _key_text(k): _string_keys(v) for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_string_keys(v) for v in value]
+    return value
+
+
+def _key_text(key: Any) -> str:
+    return json.dumps(key) if key is None or isinstance(key, bool) else str(key)
 
 
 def load_spec(
@@ -217,10 +254,16 @@ def _decode(content: bytes, source: str) -> str:
         raise ValueError(f"{source} is neither a PDF nor a text (YAML/JSON) file") from exc
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    """The value if it is a mapping, else {}: specs from files can have any shape."""
+    return value if isinstance(value, dict) else {}
+
+
 def _operations(spec: dict[str, Any]) -> dict[str, tuple[str, dict[str, Any]]]:
     ops = {}
-    for path, item in (spec.get("paths") or {}).items():
-        for method, op in (item or {}).items():
+    for path, item in _dict(spec.get("paths")).items():
+        path = str(path)
+        for method, op in _dict(item).items():
             if method in HTTP_METHODS and isinstance(op, dict):
                 shape = re.sub(r"\{[^}]+\}", "{}", path)
                 ops[f"{method.upper()} {shape}"] = (f"{method.upper()} {path}", op)
@@ -239,8 +282,7 @@ def _params(op: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _json_schema(container: dict[str, Any] | None) -> dict[str, Any]:
-    content = (container or {}).get("content") or {}
-    for media in content.values():
+    for media in _dict(_dict(container).get("content")).values():
         if isinstance(media, dict) and isinstance(media.get("schema"), dict):
             return media["schema"]
     return {}
@@ -260,10 +302,10 @@ def _body_fields(op: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _success_response(op: dict[str, Any]) -> dict[str, Any]:
-    responses = op.get("responses") or {}
-    for code in sorted(responses):
+    responses = _dict(op.get("responses"))
+    for code in sorted(responses, key=str):
         if str(code).startswith("2"):
-            return responses[code]
+            return _dict(responses[code])
     return {}
 
 
@@ -287,8 +329,8 @@ def _compare_inputs(endpoint: str, old: dict, new: dict, changes: list[Change]) 
 
 
 def _compare_outputs(endpoint: str, old_op: dict, new_op: dict, changes: list[Change]) -> None:
-    old_codes = set(map(str, old_op.get("responses") or {}))
-    new_codes = set(map(str, new_op.get("responses") or {}))
+    old_codes = set(map(str, _dict(old_op.get("responses"))))
+    new_codes = set(map(str, _dict(new_op.get("responses"))))
     for code in sorted(old_codes - new_codes):
         changes.append(Change(endpoint, f"response {code} removed", code.startswith("2")))
     for code in sorted(new_codes - old_codes):
@@ -316,19 +358,21 @@ def _compare_outputs(endpoint: str, old_op: dict, new_op: dict, changes: list[Ch
 def _security_names(requirements: Any) -> list[str]:
     """Canonical security requirements: alternatives (OR) of schemes with scopes (AND)."""
     out = []
-    for req in requirements or []:
+    for req in requirements if isinstance(requirements, list) else []:
         if isinstance(req, dict):
             parts = [
-                f"{name}[{','.join(sorted(scopes))}]" if scopes else name
-                for name, scopes in sorted(req.items())
+                f"{name}[{','.join(sorted(map(str, scopes)))}]"
+                if isinstance(scopes, list) and scopes
+                else str(name)
+                for name, scopes in sorted(req.items(), key=lambda kv: str(kv[0]))
             ]
             out.append(" + ".join(parts))
     return sorted(out)
 
 
 def _compare_security(old: dict[str, Any], new: dict[str, Any], changes: list[Change]) -> None:
-    old_schemes = (old.get("components") or {}).get("securitySchemes") or {}
-    new_schemes = (new.get("components") or {}).get("securitySchemes") or {}
+    old_schemes = _dict(_dict(old.get("components")).get("securitySchemes"))
+    new_schemes = _dict(_dict(new.get("components")).get("securitySchemes"))
     if set(old_schemes) != set(new_schemes):
         changes.append(
             Change(
@@ -369,8 +413,8 @@ def diff_specs(old: dict[str, Any], new: dict[str, Any]) -> DiffReport:
                 report.changes.append(Change(label, f"required auth {o} -> {n}", True))
 
     _compare_security(old, new, report.changes)
-    old_servers = [s.get("url") for s in old.get("servers") or []]
-    new_servers = [s.get("url") for s in new.get("servers") or []]
+    old_servers = [_dict(s).get("url") for s in old.get("servers") or []]
+    new_servers = [_dict(s).get("url") for s in new.get("servers") or []]
     if old_servers != new_servers:
         report.changes.append(
             Change("(global)", f"servers {old_servers} -> {new_servers}", bool(old_servers))
