@@ -517,3 +517,15 @@ def test_multipart_lines_are_not_a_description(tmp_path):
     op = spec["paths"]["/upload"]["post"]
     assert "description" not in op
     assert op["requestBody"]["content"]["multipart/form-data"]["schema"]["properties"]["file"]
+
+
+def test_password_protected_pdf_is_reported(tmp_path):
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "GET /v1/orders")
+    path = tmp_path / "locked.pdf"
+    doc.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="u", owner_pw="o")
+    with pytest.raises(ValueError, match="password-protected"):
+        pdf.load(path, ocr=False)
+    # Only an owner password (no password to open): read as usual.
+    doc.save(tmp_path / "owner.pdf", encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="o")
+    assert "/v1/orders" in extract(tmp_path / "owner.pdf", ocr=False).spec["paths"]
