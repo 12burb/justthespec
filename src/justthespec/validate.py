@@ -60,10 +60,24 @@ def probe(
     transport: httpx.BaseTransport | None = None,
 ) -> list[ProbeResult]:
     """Call read-only endpoints that need no inputs, to check the docs match reality."""
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"base URL must start with http:// or https://, got {base_url!r}")
+    try:
+        parsed.port  # noqa: B018 - raises on a port that is not a number in range
+    except ValueError as exc:
+        raise ValueError(f"invalid base URL {base_url!r}: {exc}") from exc
     results = []
-    with httpx.Client(
-        base_url=base_url.rstrip("/"), headers=headers or {}, timeout=timeout, transport=transport
-    ) as client:
+    try:
+        client = httpx.Client(
+            base_url=base_url.rstrip("/"),
+            headers=headers or {},
+            timeout=timeout,
+            transport=transport,
+        )
+    except httpx.InvalidURL as exc:
+        raise ValueError(f"invalid base URL {base_url!r}: {exc}") from exc
+    with client:
         for path, method, op in _operations(spec):
             if method not in SAFE_METHODS:
                 continue

@@ -416,3 +416,14 @@ def test_fetch_refuses_redirect_to_private_address(monkeypatch):
     with pytest.raises(ValueError, match="non-public address 169.254.169.254"):
         fetch_url("http://docs.vendor.test/a.pdf")
     assert seen == ["http://93.184.216.34/a.pdf"]
+
+
+def test_cli_validate_rejects_bad_base_url(tmp_path, capsys):
+    spec = tmp_path / "api.yaml"
+    spec.write_text(
+        "openapi: 3.0.3\ninfo: {title: t, version: '1'}\n"
+        "paths:\n  /a:\n    get:\n      responses:\n        '200': {description: ok}\n"
+    )
+    for url in ("notaurl", "ftp://host", "http://[::1", "http://host:99999"):
+        assert main(["validate", str(spec), "--base-url", url]) == 2
+        assert "error:" in capsys.readouterr().err
