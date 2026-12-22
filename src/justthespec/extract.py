@@ -367,6 +367,42 @@ def _continues_path(path: str, head: str) -> bool:
     return "/" in head or "{" in head or head[0].islower() or head[0] in "{$"
 
 
+REQUESTS_TO_RE = re.compile(
+    r"(?i)\b(?:requests?|calls?)\s+(?:[a-z]+\s+){0,4}?(?:to|at|against)\s*:?\s*(https?://[^\s'\"<>,;]+)"
+)
+URL_RE = re.compile(r"https?://[^\s'\"<>,;]+")
+
+
+def _servers_from_text(full_text: str, paths: list[str]) -> list[str]:
+    """The server when no 'Base URL' label gives it.
+
+    It is the part of an example URL (often in a curl command) in front of a documented path, or
+    else the address that requests "go to".
+    """
+    # Longest path first: '/v2/orders/{id}' says more about the prefix than '/'.
+    shapes = [
+        re.sub(r"\\\{\w+\\\}", r"[^/?#]+", re.escape(p))
+        for p in sorted(paths, key=len, reverse=True)
+        if p.strip("/") and "?" not in p
+    ]
+    found: Counter[str] = Counter()
+    for url in URL_RE.findall(full_text):
+        for shape in shapes:
+            m = re.match(rf"(https?://[^/?#]+(?:/[\w.\-]+)*?){shape}/?[.)]*(?:[?#].*)?$", url)
+            if m:
+                found[m.group(1)] += 1
+                break
+    if found:
+        return [found.most_common(1)[0][0]]
+    for m in REQUESTS_TO_RE.finditer(full_text):
+        # Not the reader's own address: "We send a request to https://your-site.example/hook".
+        if not re.search(
+            r"(?i)\bwe\b|webhook|callback", full_text[max(0, m.start() - 40) : m.end()]
+        ):
+            return [m.group(1).rstrip("/.")]
+    return []
+
+
 def _strip_server_prefixes(
     servers: list[str], paths: list[str]
 ) -> tuple[list[str], dict[str, str], list[str]]:
@@ -439,6 +475,15 @@ def _heading_depth(line: str) -> int | None:
     return m.group(1).rstrip(".").count(".") + 1
 
 
+def _starts_next_chapter(line: str, title: str) -> bool:
+    """Is `line` the chapter after the one `title` is in ('5. Tracking' after '4.5 Cancel')?
+
+    "5." could also be a step in a list, so it has to follow on from the endpoint's own number.
+    """
+    m, own = re.match(r"^\s*(\d{1,2})\.\s+[A-Z]", line), re.match(r"^\s*(\d+)\.\d", title)
+    return bool(m and own and int(m.group(1)) == int(own.group(1)) + 1 and _is_heading_like(line))
+
+
 def _find_sections(lines: list[tuple[int, str]]) -> list[Section]:
     sections: list[Section] = []
     headings: list[tuple[str, int]] = []
@@ -499,7 +544,7 @@ def _find_sections(lines: list[tuple[int, str]]) -> list[Section]:
         if not sections or sections[-1].closed:
             continue
         sec = sections[-1]
-        if sec.depth and depth and depth <= sec.depth:
+        if (sec.depth and depth and depth <= sec.depth) or _starts_next_chapter(line, sec.before):
             sec.closed = True
         elif page - sec.page >= MAX_SECTION_PAGES:
             sec.closed = sec.truncated = True
@@ -611,8 +656,15 @@ def _clean_summary(text: str) -> str:
     return re.sub(r"\s{2,}", " ", text)
 
 
+def _is_sentence(inline: str) -> bool:
+    """Prose that goes on after the path: 'GET /orders/{id} returns one order.'"""
+    return inline.lstrip()[:1].islower() and inline.rstrip().endswith(".")
+
+
 def _is_toc(section: Section) -> bool:
-    return bool(re.search(r"\.{4,}\s*\d+\s*$", section.inline)) or not section.lines
+    if re.search(r"\.{4,}\s*\d+\s*$", section.inline):
+        return True
+    return not section.lines and not (section.depth and _is_sentence(section.inline))
 
 
 def _heading_kind(line: str) -> str | None:
@@ -800,17 +852,20 @@ def _too_deep(value: Any, limit: int = MAX_JSON_DEPTH) -> bool:
 
 
 def _merge_schema(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    """Add what `extra` (inferred from an example) knows to `base` (documented), which wins."""
     if not base:
         return extra
     if base.get("type") == "object" and extra.get("type") == "object":
         props = dict(extra.get("properties") or {})
         for k, v in (base.get("properties") or {}).items():
-            props[k] = _merge_schema(props.get(k, {}), v) if k in props else v
+            props[k] = _merge_schema(v, props[k]) if k in props else v
         merged = {**extra, **base, "properties": props}
         req = list(dict.fromkeys((extra.get("required") or []) + (base.get("required") or [])))
         if req:
             merged["required"] = req
         return merged
+    if base.get("type") == extra.get("type") == "array" and extra.get("items"):
+        return {**base, "items": _merge_schema(base.get("items") or {}, extra["items"])}
     return base
 
 
@@ -936,9 +991,12 @@ class _Builder:
 
         op: dict[str, Any] = {}
         rpc = sec.rpc or form_rpc
-        summary = _clean_summary(sec.inline) or (
-            " ".join(rpc.values()) if rpc else self._summary_from_before(sec.before)
-        )
+        summary = _clean_summary(sec.inline)
+        titled = "" if rpc else self._summary_from_before(sec.before)
+        if titled and _is_sentence(sec.inline):
+            description.insert(0, summary[:1].upper() + summary[1:])
+            summary = titled
+        summary = summary or (" ".join(rpc.values()) if rpc else titled)
         if not summary and sec.method_guessed:
             summary = _humanize_path(path)
         if summary:
@@ -1120,6 +1178,7 @@ def extract_document(doc: pdf.Document) -> ExtractResult:
             "description": f"Generated by justthespec from {Path(doc.path).name}.",
         },
     }
+    servers = servers or _servers_from_text(full_text, list(paths))
     servers, renames, prefix_warnings = _strip_server_prefixes(servers, list(paths))
     warnings.extend(prefix_warnings)
     for old, new in renames.items():

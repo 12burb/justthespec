@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The server address is found without a "Base URL" label, from a sentence such as "All requests go
+  to https://api.example.com/v3" or from the URL in a curl example.
+- An example request no longer wipes out the types and descriptions of the documented fields.
+- A chapter title such as "5. Tracking" no longer ends up in the description of the endpoint before
+  it, and "GET /orders/{id} returns one order." keeps the section's title as the summary.
+
 ## 0.2.1 - 2026-12-21
 
 - Web page: new start page with one "Choose a PDF" button (or drop the file anywhere), and the
