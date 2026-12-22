@@ -544,3 +544,41 @@ def test_deeply_nested_json_example_is_ignored():
     ]
     spec = extract_document(document_from_words("deep.pdf", "", [words])).spec
     assert "/v1/orders" in spec["paths"]
+
+
+def test_response_codes_are_neither_titles_nor_descriptions(tmp_path):
+    b = PdfBuilder().new_page()
+    b.line("Base URL: https://api.acme.test")
+    b.line("List orders").line("GET /orders").line("200 OK").line("404 Not Found")
+    b.line("List refunds").line("GET /refunds").line("Returns the refunds of the account.")
+    b.line("200 OK").line("429 Too Many Requests")
+    b.line("GET /untitled").line("200 OK")
+    spec = extract(b.save(tmp_path / "codes.pdf"), ocr=False).spec
+    ops = {path: item["get"] for path, item in spec["paths"].items()}
+    assert ops["/orders"]["summary"] == "List orders"
+    assert "description" not in ops["/orders"]
+    assert ops["/refunds"]["summary"] == "List refunds"
+    assert ops["/refunds"]["description"] == "Returns the refunds of the account."
+    # The code right before an untitled endpoint stays with the endpoint it belongs to.
+    assert set(ops["/refunds"]["responses"]) == {"200", "429"}
+    assert "summary" not in ops["/untitled"]
+
+
+def test_a_returns_sentence_is_the_description(tmp_path):
+    b = PdfBuilder().new_page()
+    b.line("Base URL: https://api.acme.test")
+    b.line("List orders").line("GET /orders").line("Returns a list of orders")
+    b.line("Query Parameters").row("limit", "integer", "No", "Max results")
+    b.line("Get account").line("GET /account").line("Returns the account of the key.")
+    b.line("Response").row("id", "string", "Yes", "Account id")
+    b.line("Get plan").line("GET /plan").line("Returns the plan:").row(
+        "name", "string", "Yes", "Name"
+    )
+    spec = extract(b.save(tmp_path / "returns.pdf"), ocr=False).spec
+    ops = {path: item["get"] for path, item in spec["paths"].items()}
+    assert ops["/orders"]["description"] == "Returns a list of orders"
+    assert [(p["in"], p["name"]) for p in ops["/orders"]["parameters"]] == [("query", "limit")]
+    assert ops["/account"]["description"] == "Returns the account of the key."
+    for path, field in (("/account", "id"), ("/plan", "name")):
+        body = ops[path]["responses"]["200"]["content"]["application/json"]["schema"]
+        assert list(body["properties"]) == [field]

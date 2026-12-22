@@ -12,6 +12,8 @@
 - Extracted paths never contain unbalanced braces; deeply nested JSON examples are skipped.
 - Password-protected PDFs get a clear error.
 - AI replies with wrongly typed fields no longer make the spec invalid.
+- A response code such as "404 Not Found" is no longer taken for the next endpoint's title, or for a
+  description, and a sentence such as "Returns a list of orders" is kept as the description.
 - MCP `read_pdf_pages` rejects reversed or huge page ranges.
 - `diff` follows `$ref` and `allOf`, and reads parameters set on the path. It used to report "No API
   changes detected" for breaking changes behind any of them. A schema that several endpoints share

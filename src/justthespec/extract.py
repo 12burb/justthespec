@@ -217,6 +217,15 @@ GENERIC_HEADING_RE = re.compile(
     r"request|response|specification|parameter|example|sample|function|constraint|"
     r"authori[sz]ation|error|status)s?\b"
 )
+SENTENCE_RE = re.compile(
+    r"(?i)^\s*returns?\s+(?:an?|the|all|one|every|each|this|your)\s.*[^:\s]\s*$|^\s*\S+(?:\s+\S+){3,}\.\s*$"
+)
+# "404 Not Found" closes an endpoint's list of responses; it is not a numbered heading.
+STATUS_LINE_RE = re.compile(
+    r"^\s*(?:HTTP\S*\s+)?(?:"
+    + "|".join(str(int(code)) for code in HTTPStatus if code >= 200)
+    + r")(?:\s+[A-Za-z].*)?$"
+)
 SECTION_NUMBER_RE = re.compile(r"^\s*(\d+(?:\.\d+)+\.?|[1-9]\d?)\s+(\S.*)$")
 
 
@@ -401,8 +410,8 @@ def _title_before(lines: list[tuple[int, str]], i: int) -> str:
     fallback = ""
     for j in range(i - 1, max(i - 7, -1), -1):
         raw = lines[j][1].strip()
-        if ENDPOINT_RE.search(raw):
-            break
+        if ENDPOINT_RE.search(raw) or STATUS_LINE_RE.match(raw):
+            break  # the endpoint before this one
         text = NUMBERING_RE.sub("", raw)
         cells = [c for c in re.split(r"\s{3,}", text) if c]
         if URL_LABEL_LINE_RE.match(text) or re.fullmatch(r"(?i)(api\s+)?ur[il]s?", text):
@@ -437,7 +446,13 @@ def _find_sections(lines: list[tuple[int, str]]) -> list[Section]:
     for i, (page, line) in enumerate(lines):
         matches = list(ENDPOINT_RE.finditer(line))
         prev = lines[i - 1] if i else None
-        if matches and sections and sections[-1].lines[-1:] == [prev] and _is_heading_like(prev[1]):
+        if (
+            matches
+            and sections
+            and sections[-1].lines[-1:] == [prev]
+            and _is_heading_like(prev[1])
+            and not STATUS_LINE_RE.match(prev[1])
+        ):
             sections[-1].lines.pop()
         if matches:
             before = _title_before(lines, i)
@@ -826,6 +841,12 @@ class _Builder:
                 continue
             wrapped = idx > 0 and lines[idx - 1].rstrip().endswith("-")
             kind = None if wrapped else _heading_kind(line)
+            if kind and collecting_desc and SENTENCE_RE.match(line):
+                # "Returns the orders of an account." describes the endpoint, unless the
+                # fields it returns come right after it.
+                nxt = lines[idx + 1] if idx + 1 < len(lines) else ""
+                if not (_header_columns(nxt) or _parse_param_line(nxt)):
+                    kind = None
             parsed = None
             if not kind:
                 parsed = (_parse_table_row(line, columns) if columns else None) or (
@@ -863,6 +884,7 @@ class _Builder:
             elif (
                 collecting_desc
                 and len(description) < 3
+                and not STATUS_LINE_RE.match(line)
                 and not line.lstrip().startswith(("{", "[", "curl"))
                 and not QUERY_CONT_RE.match(line.strip())
                 and not REQUEST_LABEL_RE.match(line)
