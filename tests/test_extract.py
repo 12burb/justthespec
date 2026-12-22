@@ -582,3 +582,56 @@ def test_a_returns_sentence_is_the_description(tmp_path):
     for path, field in (("/account", "id"), ("/plan", "name")):
         body = ops[path]["responses"]["200"]["content"]["application/json"]["schema"]
         assert list(body["properties"]) == [field]
+
+
+def vendor_guide(builder, intro):
+    pdf = builder.new_page()
+    for text in ("1. Introduction", *intro, "4. Shipments", "4.1 Create a shipment"):
+        pdf.line(text)
+    pdf.line("POST /shipments").line("Request body")
+    pdf.row("Name", "Type", "Required", "Description")
+    pdf.row("sender_id", "string", "Yes", "Your address book ID")
+    pdf.row("weight", "number", "Yes", "Weight in grams")
+    pdf.line("Example request").json({"sender_id": "adr_81", "weight": 1250})
+    pdf.line("4.2 Cancel a shipment").line("DELETE /shipments/{shipment_id}")
+    pdf.line("Answers 204 No Content.")
+    pdf.line("5. Tracking").line("5.1 Track a parcel")
+    pdf.line("GET /tracking/{number} returns every scan.").line("6. Rates")
+    return pdf
+
+
+def test_an_example_does_not_replace_the_documented_fields(tmp_path):
+    spec = extract(vendor_guide(PdfBuilder(), []).save(tmp_path / "v.pdf"), ocr=False).spec
+    content = spec["paths"]["/shipments"]["post"]["requestBody"]["content"]["application/json"]
+    assert content["schema"]["properties"] == {
+        "sender_id": {"type": "string", "description": "Your address book ID"},
+        "weight": {"type": "number", "description": "Weight in grams"},
+    }
+    assert content["example"] == {"sender_id": "adr_81", "weight": 1250}
+
+
+def test_the_next_chapter_is_not_part_of_an_endpoint(tmp_path):
+    result = extract(vendor_guide(PdfBuilder(), []).save(tmp_path / "v.pdf"), ocr=False)
+    paths = result.spec["paths"]
+    assert paths["/shipments/{shipment_id}"]["delete"]["description"] == "Answers 204 No Content."
+    track = paths["/tracking/{number}"]["get"]
+    assert (track["summary"], track["description"]) == ("Track a parcel", "Returns every scan.")
+    assert result.warnings == []
+
+
+@pytest.mark.parametrize(
+    "intro, servers",
+    [
+        (
+            ["All requests go to https://api.parcel.test/v3 over HTTPS."],
+            ["https://api.parcel.test/v3"],
+        ),
+        (["curl https://api.parcel.test/v3/tracking/{number}"], ["https://api.parcel.test/v3"]),
+        (["curl -X DELETE 'https://api.parcel.test/shipments/shp_1'"], ["https://api.parcel.test"]),
+        (["For webhooks we send a request to https://yours.test/hook"], None),
+        (["See https://docs.parcel.test/guide.html"], None),
+    ],
+)
+def test_server_without_a_base_url_label(tmp_path, intro, servers):
+    spec = extract(vendor_guide(PdfBuilder(), intro).save(tmp_path / "v.pdf"), ocr=False).spec
+    assert [s["url"] for s in spec.get("servers", [])] == (servers or [])
