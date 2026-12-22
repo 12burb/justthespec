@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-21
 
 - Web page: new start page with one "Choose a PDF" button (or drop the file anywhere), and the
   result split into tabs: Spec, Compare, Use it, Improve with AI.

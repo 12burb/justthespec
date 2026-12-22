@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "justthespec"
-version = "0.2.0"
+version = "0.2.1"
 description = "Turn vendor PDF API docs into OpenAPI specs, and get alerted when the PDF changes."
 readme = "README.md"
 license = "MIT"

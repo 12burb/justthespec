@@ -30,7 +30,7 @@ OCR; for scanned PDFs, URL watching and sandbox probing, install the CLI.
 Requires Python 3.10 or newer. Releases are published on GitHub (not PyPI):
 
 ```bash
-pip install git+https://github.com/12burb/justthespec@v0.2.0   # or omit @v0.2.0 for the latest
+pip install git+https://github.com/12burb/justthespec@v0.2.1   # or omit @v0.2.1 for the latest
 # optional, to read screenshots and scanned pages:
 sudo apt install tesseract-ocr   # macOS: brew install tesseract
 ```
