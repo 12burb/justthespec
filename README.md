@@ -1,9 +1,8 @@
-# JustTheSpec
+# JustTheSpec: PDF API docs to OpenAPI
 
-Formerly `pdf2openapi`. Version 0.2.0 renamed the package, command, MCP server and environment
-variables; see the [changelog](CHANGELOG.md) if you are upgrading from 0.1.0.
-
-Turn a vendor's PDF API docs into an OpenAPI spec, and get told when the PDF changes.
+Convert a vendor's PDF API documentation to an OpenAPI (Swagger) spec, and get told when the PDF
+changes. Use it [in your browser](https://12burb.github.io/justthespec/), from the command line, or
+from an AI assistant over MCP.
 
 Some vendors only ship a 60-page PDF: endpoints are buried in prose and screenshots, the
 auth examples are wrong, and new versions arrive without a changelog. People end up
@@ -16,6 +15,9 @@ retyping it all into Postman and only notice changes when production breaks.
 - **AI is optional, with your own model:** OpenAI, Gemini, a local Ollama model, or the model
   of the MCP client you are already using (Claude, Cursor, and others).
 - **Cites its sources.** Every operation has `x-source-pages` so you can check it.
+
+Formerly `pdf2openapi`. Version 0.2.0 renamed the package, command, MCP server and environment
+variables; see the [changelog](CHANGELOG.md) if you are upgrading from 0.1.0.
 
 ## Try it in your browser
 

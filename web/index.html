@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JustTheSpec: turn vendor PDF API docs into an OpenAPI spec, in your browser</title>
-<meta name="description" content="Drop a vendor's PDF API documentation and get an OpenAPI spec for Postman, Insomnia, Bruno, code generators or AI assistants. Runs entirely in your browser; nothing is uploaded or stored.">
+<title>PDF to OpenAPI (Swagger) Converter, Free | JustTheSpec</title>
+<meta name="description" content="Convert a vendor's PDF API documentation to an OpenAPI (Swagger) file for Postman, code generators or AI assistants. Free, no account, nothing is uploaded.">
+<link rel="canonical" href="https://12burb.github.io/justthespec/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JustTheSpec">
+<meta property="og:title" content="JustTheSpec: PDF to OpenAPI, in your browser">
+<meta property="og:description" content="Convert a vendor's PDF API documentation to an OpenAPI (Swagger) file for Postman, code generators or AI assistants. Free, no account, nothing is uploaded.">
+<meta property="og:url" content="https://12burb.github.io/justthespec/">
+<meta property="og:image" content="https://12burb.github.io/justthespec/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="JustTheSpec: PDF to OpenAPI, in your browser. Free, no upload, no account.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "JustTheSpec", "alternateName": "pdf2openapi", "url": "https://12burb.github.io/justthespec/", "description": "Converts PDF API documentation to an OpenAPI spec inside the browser, and compares two versions of the PDF. Also a command-line tool and an MCP server.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript and WebAssembly", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/license/mit", "image": "https://12burb.github.io/justthespec/og.png", "sameAs": "https://github.com/12burb/justthespec", "featureList": ["PDF API docs to OpenAPI in YAML or JSON", "Runs in the browser, the PDF is not uploaded", "Every endpoint cites the PDF pages it came from", "Compares two versions and flags breaking changes", "Optional AI refinement with your own key or a local Ollama model"]}</script>
 <style>
   :root {
     --fg: rgb(55, 53, 47); --muted: rgba(55, 53, 47, .65); --faint: rgba(55, 53, 47, .45);
@@ -138,7 +150,7 @@
     <div class="hero">
       <div class="icon" aria-hidden="true">{ }</div>
       <h1>The vendor sent a PDF. Get <em>just the spec</em>.</h1>
-      <p class="lead">Turn PDF API documentation into an OpenAPI file you can import into Postman, generate a client from, or give to your AI assistant.</p>
+      <p class="lead">Convert PDF API documentation to OpenAPI (Swagger): a file you can import into Postman, generate a client from, or give to your AI assistant.</p>
       <label class="drop" id="drop">
         <input type="file" id="file" accept="application/pdf,.pdf">
         <span class="cta">Choose a PDF</span>
@@ -159,10 +171,12 @@
     </ol>
 
     <div class="faq">
-      <h2>Questions</h2>
+      <h2>PDF to OpenAPI: common questions</h2>
+      <details><summary>Can I get a Swagger file or a Postman collection from a PDF?</summary><p>Yes to both. OpenAPI is the current name for a Swagger file, and this page writes OpenAPI as YAML or JSON. Import that file into Postman and it becomes a collection, one request per endpoint.</p></details>
       <details><summary>Is my PDF really private?</summary><p>Yes. The page is static files with no backend and no cookies. Reading and converting happen inside this browser tab, and everything is gone when you close it.</p></details>
       <details><summary>Does it use AI?</summary><p>No. The conversion follows fixed rules, so it gives the same result every time and needs no key. If a PDF comes out thin you can optionally refine it with your own OpenAI, Gemini or local Ollama model.</p></details>
       <details><summary>What if my PDF is a scan?</summary><p>Image-only PDFs need text recognition, which the <a href="https://github.com/12burb/justthespec#readme">command-line version</a> does. This page reads PDFs that contain selectable text.</p></details>
+      <details><summary>Can Claude, Cursor or another AI agent use this?</summary><p>Yes. The <a href="https://github.com/12burb/justthespec#use-from-claude-cursor-or-any-mcp-client">MCP server</a> lets an assistant convert, compare and check PDF API docs on your own computer.</p></details>
       <details><summary>The result looks wrong. What now?</summary><p>Each endpoint lists the PDF pages it came from, so you can check it. Please <a href="https://github.com/12burb/justthespec/issues">open an issue</a> with the PDF's link so the parser can be improved.</p></details>
     </div>
   </div>

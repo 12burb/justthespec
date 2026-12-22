@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Web page: says plainly that it converts PDF API docs to OpenAPI (Swagger), answers the Postman and
+  AI agent questions, and carries a link preview, a canonical address and an `llms.txt`.
 - The server address is found without a "Base URL" label, from a sentence such as "All requests go
   to https://api.example.com/v3" or from the URL in a curl example.
 - An example request no longer wipes out the types and descriptions of the documented fields.
