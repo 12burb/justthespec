@@ -20,7 +20,7 @@ SYSTEM_PROMPT = (
     "Reply with one JSON object and nothing else."
 )
 MAX_EXCERPT_CHARS = 12000
-DEFAULT_MODELS = {"openai": "gpt-4o-mini", "gemini": "gemini-2.5-flash", "ollama": "llama3.1"}
+DEFAULT_MODELS = {"openai": "gpt-6-luna", "gemini": "gemini-3.8-flash", "ollama": "llama3.1"}
 BODYLESS_METHODS = ("get", "head", "delete", "options")
 ALLOWED_KEYS = ("summary", "description", "parameters", "requestBody", "responses")
 STATUS_CODE_RE = re.compile(r"[1-5](?:\d{2}|XX)|default")
@@ -95,21 +95,30 @@ class OpenAIProvider(_HTTPProvider):
         super().__init__(model, **kw)
         self.api_key = api_key
         self.base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        # Reasoning models refuse a temperature; the default model is one.
+        self._options: dict[str, Any] = (
+            {"reasoning_effort": "low"} if model == DEFAULT_MODELS["openai"] else {"temperature": 0}
+        )
 
     async def complete(self, system: str, prompt: str) -> str:
-        data = await self._post(
-            f"{self.base_url}/chat/completions",
-            {
-                "model": self.model,
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": prompt},
-                ],
-            },
-            {"Authorization": f"Bearer {self.api_key}"},
-        )
+        payload = {
+            "model": self.model,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        url = f"{self.base_url}/chat/completions"
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        options = self._options
+        try:
+            data = await self._post(url, {**payload, **options}, headers)
+        except ProviderError as exc:
+            if not any(name in str(exc) for name in options):
+                raise
+            self._options = {}  # this model takes neither; don't ask again for the next endpoint
+            data = await self._post(url, payload, headers)
         return data["choices"][0]["message"]["content"]
 
 

@@ -5,6 +5,7 @@ import json
 
 import httpx
 import pytest
+from conftest import PdfBuilder
 
 from justthespec import llm
 from justthespec.extract import extract
@@ -50,6 +51,22 @@ def test_enrich_merges_and_keeps_citations(vendor_pdf):
     assert any("Retrieve an order" in p or "order_id" in p for p in provider.prompts)
 
 
+def test_enrich_reaches_endpoints_whose_server_prefix_was_stripped(tmp_path):
+    b = PdfBuilder().new_page()
+    b.line("Base URL: https://api.acme.test/v2")
+    for name, path in (("orders", "/v2/orders"), ("refunds", "/refunds")):
+        b.new_page()
+        b.line(f"List {name}", 14)
+        b.line(f"GET {path}")
+        b.line(f"Returns the {name} of the account.")
+    result = extract(b.save(tmp_path / "prefix.pdf"), ocr=False)
+    assert set(result.spec["paths"]) == {"/orders", "/refunds"}
+    provider = FakeProvider('{"summary": "Better"}')
+    asyncio.run(llm.enrich(result, provider))
+    assert len(provider.prompts) == 2
+    assert any("Returns the orders of the account" in p for p in provider.prompts)
+
+
 def test_enrich_failure_keeps_rule_based(vendor_pdf):
     result = extract(vendor_pdf, ocr=False)
     before = result.spec["paths"]["/v2/orders"]["post"]["summary"]
@@ -89,6 +106,25 @@ def test_openai_request_shape():
     assert seen["url"] == "https://api.openai.com/v1/chat/completions"
     assert seen["headers"]["authorization"] == "Bearer sk-test"
     assert seen["body"]["response_format"] == {"type": "json_object"}
+    assert seen["body"]["model"] == llm.DEFAULT_MODELS["openai"]
+    assert "temperature" not in seen["body"]
+
+
+def test_openai_model_that_refuses_temperature_is_asked_without_it():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if "temperature" in bodies[-1]:
+            error = {"message": "Unsupported value: 'temperature' does not support 0"}
+            return httpx.Response(400, json={"error": error})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    env = {"OPENAI_API_KEY": "sk-test", "JUSTTHESPEC_MODEL": "some-reasoning-model"}
+    p = llm.resolve_provider(env=env, transport=httpx.MockTransport(handler))
+    assert asyncio.run(p.complete("sys", "one")) == "{}"
+    assert asyncio.run(p.complete("sys", "two")) == "{}"
+    assert ["temperature" in b for b in bodies] == [True, False, False]
 
 
 def test_gemini_request_shape():

@@ -1102,7 +1102,11 @@ def extract_document(doc: pdf.Document) -> ExtractResult:
     warnings.extend(prefix_warnings)
     for old, new in renames.items():
         for method, op in paths.pop(old).items():
-            paths.setdefault(new, {}).setdefault(method, op)
+            key = method.upper()
+            excerpt = sections_text.pop(f"{key} {old}", "")
+            if method not in paths.setdefault(new, {}):
+                paths[new][method] = op
+                sections_text[f"{key} {new}"] = excerpt  # AI refinement looks it up by path
     if servers:
         spec["servers"] = [{"url": s} for s in servers]
     spec["paths"] = dict(sorted(paths.items()))

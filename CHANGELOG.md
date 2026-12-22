@@ -13,6 +13,13 @@
 - Password-protected PDFs get a clear error.
 - AI replies with wrongly typed fields no longer make the spec invalid.
 - MCP `read_pdf_pages` rejects reversed or huge page ranges.
+- `diff` follows `$ref` and `allOf`, and reads parameters set on the path. It used to report "No API
+  changes detected" for breaking changes behind any of them. A schema that several endpoints share
+  is reported once, and a change it cannot judge (allowed values, limits) is mentioned.
+- YAML specs with an unquoted date version or country codes such as `NO` load as text.
+- "Improve with AI" now reaches endpoints whose path repeats the server's prefix.
+- Default AI models are `gpt-6-luna` (OpenAI) and `gemini-3.8-flash` (Gemini); the earlier ones are
+  being retired. Models that refuse a temperature are asked without it.
 
 ## 0.2.0 - 2026-11-19
 

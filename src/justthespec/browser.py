@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from . import llm, pdf
-from .diff import diff_specs
+from .diff import diff_specs, parse_spec_text
 from .extract import ExtractResult, ai_hint, extract_document
 from .output import dump
 
@@ -90,6 +90,11 @@ async def refine_json(
 
     await llm.enrich(result, llm.CallableProvider(provider_name, call), 2, progress)
     return _result_json(result, fmt, None)
+
+
+def spec_json(text: str, name: str) -> str:
+    """Parse a saved YAML or JSON spec, with the same checks as the command line."""
+    return json.dumps(parse_spec_text(text, name, text.lstrip().startswith("{")))
 
 
 def diff_json(old_spec_json: str, new_spec_json: str) -> str:

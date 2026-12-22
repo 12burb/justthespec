@@ -8,7 +8,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 const SAMPLE = "sample-acme-payments-v2.pdf";
 const SAMPLE_OLD = "sample-acme-payments.pdf";
-const DEFAULT_MODELS = { openai: "gpt-4o-mini", gemini: "gemini-2.5-flash", ollama: "llama3.1" };
+const DEFAULT_MODELS = { openai: "gpt-6-luna", gemini: "gemini-3.8-flash", ollama: "llama3.1" };
 const AI_HELP = {
   openai: "Key from platform.openai.com. Each endpoint's text excerpt is sent to api.openai.com under your account.",
   gemini: "Key from aistudio.google.com. Each endpoint's text excerpt is sent to generativelanguage.googleapis.com under your account.",
@@ -173,8 +173,8 @@ async function onOldFile(file) {
       oldSpec = (await extractPdf(file, false)).spec;
     } else {
       const text = await file.text();
-      const load = pyodide.runPython("import json, yaml\nlambda t: json.dumps(yaml.safe_load(t))");
-      oldSpec = JSON.parse(load(text));
+      const load = pyodide.globals.get("browser").spec_json;
+      oldSpec = JSON.parse(load(text, file.name));
       load.destroy();
     }
     const fn = pyodide.globals.get("browser").diff_json;
@@ -213,17 +213,22 @@ async function postJson(url, body, headers) {
 
 function makeComplete(provider, key, model) {
   if (provider === "openai") {
+    // Reasoning models refuse a temperature; the default model is one.
+    let options = model === DEFAULT_MODELS.openai ? { reasoning_effort: "low" } : { temperature: 0 };
+    const ask = (body) =>
+      postJson("https://api.openai.com/v1/chat/completions", body, { Authorization: `Bearer ${key}` });
     return async (system, prompt) => {
-      const data = await postJson(
-        "https://api.openai.com/v1/chat/completions",
-        {
-          model,
-          temperature: 0,
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-        },
-        { Authorization: `Bearer ${key}` },
-      );
+      const body = {
+        model,
+        response_format: { type: "json_object" },
+        messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+      };
+      const sent = options;
+      const data = await ask({ ...body, ...sent }).catch((e) => {
+        if (!Object.keys(sent).some((name) => e.message.includes(name))) throw e;
+        options = {}; // this model takes neither; don't ask again for the next endpoint
+        return ask(body);
+      });
       return data.choices[0].message.content;
     };
   }

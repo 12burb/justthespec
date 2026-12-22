@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pymupdf
+import pytest
 
 from justthespec import browser
 from justthespec.extract import extract
@@ -90,3 +91,16 @@ def test_gap_after_url_scheme_is_closed():
     for rest in ("192.168.1.10:8443/api/v1", "{host-name}/v1/things", "localhost:8080", "10.0.0.5"):
         split = [[0, 0, 60, 10, "http://"], [64, 0, 200, 10, rest]]
         assert browser.document_from_words("x.pdf", "", [split]).pages[0].text == "http://" + rest
+
+
+def test_saved_yaml_spec_is_read_like_the_command_line():
+    text = (
+        "openapi: 3.0.3\ninfo: {title: t, version: 2026-12-01}\n"
+        "paths: {/a: {get: {responses: {200: {description: ok}}}}}\n"
+    )
+    spec = json.loads(browser.spec_json(text, "old.yaml"))
+    assert spec["info"]["version"] == "2026-12-01"
+    assert list(spec["paths"]["/a"]["get"]["responses"]) == ["200"]
+    assert json.loads(browser.spec_json(json.dumps(spec), "old.json")) == spec
+    with pytest.raises(ValueError, match="old.yaml is not an OpenAPI document"):
+        browser.spec_json("just: text", "old.yaml")
