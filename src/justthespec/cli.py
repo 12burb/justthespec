@@ -116,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-ocr", action="store_true", help="skip OCR of screenshots and scans")
     p.add_argument("--ai", action="store_true", help="refine with an AI model (bring your own key)")
     p.add_argument("--provider", choices=["openai", "gemini", "ollama"], help="implies --ai")
-    p.add_argument("--model", help="model name, e.g. gpt-4o-mini or gemini-2.5-flash")
+    p.add_argument("--model", help="model name, e.g. gpt-6-luna or gemini-3.8-flash")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("diff", help="compare two PDFs or specs (paths or URLs)")

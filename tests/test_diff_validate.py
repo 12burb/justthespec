@@ -434,3 +434,119 @@ def test_deeply_nested_spec_file_is_reported(tmp_path, capsys):
     deep.write_text("paths: " + "[" * 5000 + "]" * 5000)
     assert main(["validate", str(deep)]) == 2
     assert "not valid YAML" in capsys.readouterr().err
+
+
+def _component_spec(schemas, body=None, returns=None, path_params=None):
+    op = {"responses": {"200": {"description": "ok"}}}
+    if body:
+        op["requestBody"] = {"content": {"application/json": {"schema": body}}}
+    if returns:
+        op["responses"]["200"]["content"] = {"application/json": {"schema": returns}}
+    item = {"post": op}
+    if path_params:
+        item["parameters"] = path_params
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "t", "version": "1"},
+        "paths": {"/orders": item},
+        "components": {"schemas": schemas},
+    }
+
+
+def _object(required=(), **props):
+    out = {"type": "object", "properties": {k: {"type": v} for k, v in props.items()}}
+    return {**out, "required": list(required)} if required else out
+
+
+ORDER = {"$ref": "#/components/schemas/Order"}
+
+
+def test_diff_follows_refs_and_reports_a_shared_schema_once():
+    old = _component_spec({"Order": _object(["id"], id="string", note="string")}, returns=ORDER)
+    new = _component_spec({"Order": _object(["id"], id="integer")}, returns=ORDER)
+    new["paths"]["/other"] = old["paths"]["/other"] = {"get": old["paths"]["/orders"]["post"]}
+    report = diff_specs(old, new)
+    assert [(c.endpoint, c.detail, c.breaking) for c in report.changes] == [
+        ("schema Order", "field 'id' type string -> integer", True),
+        ("schema Order", "field 'note' removed", True),
+    ]
+
+
+def test_diff_schema_requiredness_depends_on_where_it_is_used():
+    loose, strict = _object(id="string"), _object(["id"], id="string")
+
+    def breaking(old, new, **use):
+        report = diff_specs(_component_spec({"Order": old}, **use), _component_spec(new, **use))
+        return [c.detail for c in report.breaking]
+
+    assert breaking(loose, {"Order": strict}, body=ORDER) == ["field 'id' is now required"]
+    assert breaking(loose, {"Order": strict}, returns=ORDER) == []
+    assert breaking(strict, {"Order": loose}, body=ORDER) == []
+    assert breaking(strict, {"Order": loose}, returns=ORDER) == ["field 'id' is now optional"]
+
+
+def test_diff_reads_all_of_and_shared_path_parameters():
+    def spec(kind, **params):
+        whole = {"allOf": [{"$ref": "#/components/schemas/Base"}, _object(total="number")]}
+        base = _object(id=kind)
+        query = [{"name": "page", "in": "query", "schema": {"type": "string"}, **params}]
+        out = _component_spec({"Order": whole, "Base": base}, returns=ORDER, path_params=query)
+        return out
+
+    report = diff_specs(spec("string"), spec("integer", required=True))
+    details = {(c.endpoint, c.detail) for c in report.breaking}
+    assert ("POST /orders", "query param 'page' is now required") in details
+    assert ("schema Order", "field 'id' type string -> integer") in details
+
+
+def test_diff_schema_written_out_equals_the_same_schema_named():
+    order = _object(["id"], id="string")
+    named = _component_spec({"Order": order}, body=ORDER, returns=ORDER)
+    written = _component_spec({"Other": _object(x="string")}, body=order, returns=order)
+    assert diff_specs(named, written).empty
+    assert diff_specs(written, named).empty
+    changed = _component_spec({}, body=order, returns=_object(["id"], id="integer"))
+    assert [c.detail for c in diff_specs(named, changed).breaking] == [
+        "response field 'id' type string -> integer"
+    ]
+
+
+def test_diff_mentions_a_change_it_cannot_judge_and_ignores_descriptions():
+    def spec(**extra):
+        status = {"type": "object", "properties": {"status": {"type": "string", **extra}}}
+        return _component_spec({"Order": status}, returns=ORDER)
+
+    assert diff_specs(spec(description="a"), spec(description="b")).empty
+    (change,) = diff_specs(spec(enum=["a", "b"]), spec(enum=["a"])).changes
+    assert not change.breaking and "allowed values" in change.detail
+
+
+def test_diff_survives_recursive_and_dangling_refs():
+    node = {"type": "object", "properties": {"child": {"$ref": "#/components/schemas/Order"}}}
+    loop = {"$ref": "#/components/schemas/Order"}
+    for schemas in ({"Order": node}, {"Order": loop}, {}):
+        spec = _component_spec(schemas, body=ORDER, returns=ORDER)
+        assert diff_specs(spec, spec).empty
+        diff_specs(spec, _component_spec({}, body=_object(id="string")))
+
+
+def test_yaml_dates_and_country_codes_stay_text(tmp_path):
+    spec = tmp_path / "api.yaml"
+    spec.write_text(
+        "openapi: 3.0.3\n"
+        "info: {title: t, version: 2026-12-01}\n"
+        "paths:\n"
+        "  /a:\n"
+        "    get:\n"
+        "      deprecated: true\n"
+        "      parameters:\n"
+        "        - {name: country, in: query, schema: {type: string, enum: [NO, SE]}}\n"
+        "      responses:\n"
+        "        200: {description: ok}\n"
+    )
+    loaded = load_spec(str(spec))
+    get = loaded["paths"]["/a"]["get"]
+    assert loaded["info"]["version"] == "2026-12-01"
+    assert get["parameters"][0]["schema"]["enum"] == ["NO", "SE"]
+    assert get["deprecated"] is True
+    assert main(["validate", str(spec)]) == 0
